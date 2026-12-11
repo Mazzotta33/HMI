@@ -4,7 +4,7 @@ from pathlib import Path
 import queue
 import threading
 import tkinter as tk
-from tkinter import ttk, filedialog, messagebox, simpledialog
+from tkinter import ttk, filedialog, messagebox
 from fileops import FileError, resolve_directory, list_directory, matches_mask, build_copy_plan, copy_files
 
 
@@ -189,10 +189,40 @@ class App(tk.Tk):
             self.file_list.selection_set(file_names)
         return 'break'
 
+    def ask_mask(self):
+        dialog = tk.Toplevel(self)
+        dialog.title('Выделение по маске')
+        dialog.transient(self)
+        dialog.resizable(False, False)
+        frame = ttk.Frame(dialog, padding=12)
+        frame.pack(fill='both', expand=True)
+        ttk.Label(frame, text='Маска (* — любые символы, ? — один):').grid(
+            row=0, column=0, columnspan=2, sticky='w')
+        entry = ttk.Entry(frame)
+        entry.grid(row=1, column=0, columnspan=2, sticky='ew', pady=8)
+        entry.insert(0, '*.txt')
+        entry.selection_range(0, 'end')
+        result = None
+
+        def accept(event=None):
+            nonlocal result
+            result = entry.get()
+            dialog.destroy()
+
+        ttk.Button(frame, text='Выделить', command=accept).grid(row=2, column=0, sticky='e')
+        ttk.Button(frame, text='Отмена', command=dialog.destroy).grid(row=2, column=1, sticky='w', padx=(6, 0))
+        dialog.bind('<Return>', accept)
+        dialog.bind('<Escape>', lambda event: dialog.destroy())
+        dialog.wait_visibility()
+        dialog.grab_set()
+        entry.focus_set()
+        dialog.wait_window()
+        return result
+
     def select_mask(self):
         if self.copy_in_progress:
             return
-        mask = simpledialog.askstring('Выделение по маске', 'Маска (* — любые символы, ? — один):', initialvalue='*.txt', parent=self)
+        mask = self.ask_mask()
         if mask:
             file_names = [name for name, entry in self.entries_by_name.items()
                           if not entry.is_dir and matches_mask(name, mask)]
